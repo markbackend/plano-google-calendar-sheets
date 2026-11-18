@@ -1,0 +1,33 @@
+{
+  "nombre": "plano-google-calendar-sheets",
+  "sirve_para": [
+    "Sincronizar turnos de un sistema propio con Google Calendar (bidireccional, incremental con syncToken)",
+    "Mostrar horarios libres a partir de freeBusy y una jornada laboral",
+    "Recibir avisos push de Calendar (watch) y renovar los canales antes de que venzan",
+    "Guardar pedidos o formularios en una planilla de Google (append)",
+    "Actualizar filas de Google Sheets por clave (id de pedido, sku, etc.)",
+    "Reportes automáticos en una pestaña de Google Sheets (ej. turnos de la semana)",
+    "Autenticación con cuenta de servicio (JWT RS256) u OAuth de usuario con refresh_token"
+  ],
+  "palabras_clave_workana": [
+    "google calendar",
+    "google sheets",
+    "api google",
+    "sincronizar calendario",
+    "integración bidireccional",
+    "turnos",
+    "agenda online",
+    "reservas",
+    "planilla de google",
+    "spreadsheet",
+    "reporte automático",
+    "oauth google",
+    "fastapi",
+    "python",
+    "automatización"
+  ],
+  "lenguaje": "Python 3.12 (FastAPI + SQLite + httpx)",
+  "pruebas": "74 pasan, 0 fallan",
+  "horas_adaptar": "2-6",
+  "precio_sugerido_usd": "150-450"
+}

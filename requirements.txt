@@ -1,0 +1,11 @@
+# Dependencias fijadas (Python 3.12). Probadas juntas el 2026-11-18.
+fastapi==0.164.0
+uvicorn==0.54.0
+httpx==0.28.1
+cryptography==50.0.2
+pydantic==2.14.3
+# Zonas horarias en Windows (zoneinfo necesita esta base de datos)
+tzdata==2026.6
+
+# Solo para pruebas
+pytest==9.2.0

@@ -1,0 +1,35 @@
+# Secretos
+.env
+*.env
+!.env.example
+credenciales*.json
+cuenta-servicio*.json
+client_secret*.json
+secretos/
+
+# Entornos y dependencias
+.venv/
+venv/
+node_modules/
+
+# Bases de datos y salidas
+datos/
+*.db
+*.sqlite
+*.sqlite3
+*.db-journal
+salidas/
+*.log
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Editor / sistema
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

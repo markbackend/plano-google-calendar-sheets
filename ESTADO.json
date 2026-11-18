@@ -1,0 +1,11 @@
+{
+  "estado": "listo",
+  "pruebas": "74 pasan, 0 fallan",
+  "resumen": "Plano Python/FastAPI/SQLite que sincroniza turnos con Google Calendar (bidireccional con syncToken, 410, conflictos por 'updated', sin ecos, freeBusy, push con renovación) y usa Google Sheets (append, leer, upsert por clave, crear hoja, reporte semanal). Auth por cuenta de servicio (JWT RS256 con caché) y OAuth con refresh_token. Simulador local para demo (demo.py, 1 minuto) y pruebas sin internet; también probado con uvicorn real en modo demo.",
+  "pendiente": [
+    "Nunca se probó contra Google real (no hay cuenta ni claves): la primera vez correr 'python -m app.cli verificar' y revisar los pasos de Google Cloud Console en la documentación vigente",
+    "Eventos recurrentes: no se expanden las series (ver Limitaciones en el README)",
+    "Varios calendarios (uno por profesional) requiere instanciar un Sincronizador por calendario",
+    "Starlette avisa que su TestClient con httpx está deprecado (solo afecta pruebas y demo; silenciado en pytest.ini)"
+  ]
+}
