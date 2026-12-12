@@ -65,11 +65,12 @@ eventos, forzar un 410, ver la planilla) y `/oauth/iniciar` usa un consentimient
 .venv/Scripts/python.exe -m pytest
 ```
 
-74 pruebas, sin internet ni claves reales: transportes `httpx` falsos y el simulador. La firma del
+103 pruebas, sin internet ni claves reales: transportes `httpx` falsos y el simulador. La firma del
 JWT se prueba con una clave RSA generada en la propia prueba y verificada con su clave pública.
 Cubren autenticación (caché, renovación, 401, errores), reintentos, Calendar (CRUD, paginado,
 syncToken, 410, freeBusy, canales), la sincronización (ecos, conflictos en los dos sentidos, borrados,
-410 con borrados intermedios), Sheets (append, upsert, columnas nuevas, reporte), endpoints, CLI y OAuth.
+410 con borrados intermedios), Sheets (append, upsert, columnas nuevas, reporte), endpoints, CLI y OAuth,
+la validación del `.env` y `verificar` contra los errores reales de Google (`tests/test_primera_vez.py`).
 
 ## Instalar y configurar con Google de verdad
 
@@ -77,7 +78,7 @@ syncToken, 410, freeBusy, canales), la sincronización (ecos, conflictos en los 
 2. Hacer los pasos de Google Cloud Console (abajo) y completar `GOOGLE_*`, `CALENDAR_ID` y
    `SHEETS_SPREADSHEET_ID`.
 3. Verificar: `.venv/Scripts/python.exe -m app.cli verificar` (pide un token, lee el calendario y
-   lista las pestañas; sale con código 1 si algo falla).
+   lista las pestañas; solo lectura; sale con código 1 si algo falla y cada falla dice "Arreglo: ...").
 4. Arrancar: `.venv/Scripts/python.exe -m uvicorn app.main:app --host 0.0.0.0 --port 8000`.
 
 ### Pasos en Google Cloud Console
@@ -176,6 +177,22 @@ app/
 demo.py          demo guiada de 1 minuto
 tests/           pruebas (pytest)
 ```
+
+## PRIMERA VEZ CON EL CLIENTE
+
+1. Datos del `.env` (si un valor tiene mal formato, el programa no arranca y dice el valor exacto a poner):
+   - `ZONA_HORARIA`: nombre de zona, no "UTC-3" (Argentina: `America/Argentina/Buenos_Aires`).
+   - `SHEETS_SPREADSHEET_ID`: solo lo que está entre `/d/` y `/edit` en la URL de la planilla.
+   - `CALENDAR_ID`: con cuenta de servicio, el ID del calendario compartido (Integrar el calendario > ID),
+     nunca `primary` (sería el calendario del robot, que el cliente no ve).
+2. En Google Cloud Console (con el cliente en videollamada; él hace los clics y guarda el JSON): habilitar
+   **Google Calendar API** y **Google Sheets API**, crear la cuenta de servicio y su clave JSON.
+3. El cliente comparte el calendario con el email de la cuenta (`...iam.gserviceaccount.com`) con
+   "Hacer cambios en eventos", y la planilla como Editor.
+4. `DEMO=false` y `.venv/Scripts/python.exe -m app.cli verificar`. Repetir hasta que no haya "FALLA".
+   Si dice "habilitá la API", esperar 2-5 minutos después de habilitarla.
+5. Prueba real corta: crear un turno de prueba desde `/docs`, verlo en el calendario del cliente, moverlo
+   a mano en Google, correr `python -m app.cli sincronizar --sheets` y ver el cambio en la planilla. Borrarlo.
 
 ## CÓMO ADAPTARLO A UN CLIENTE
 

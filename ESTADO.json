@@ -1,11 +1,31 @@
 {
   "estado": "listo",
-  "pruebas": "74 pasan, 0 fallan",
+  "pruebas": "103 pasan, 0 fallan",
   "resumen": "Plano Python/FastAPI/SQLite que sincroniza turnos con Google Calendar (bidireccional con syncToken, 410, conflictos por 'updated', sin ecos, freeBusy, push con renovación) y usa Google Sheets (append, leer, upsert por clave, crear hoja, reporte semanal). Auth por cuenta de servicio (JWT RS256 con caché) y OAuth con refresh_token. Simulador local para demo (demo.py, 1 minuto) y pruebas sin internet; también probado con uvicorn real en modo demo.",
   "pendiente": [
-    "Nunca se probó contra Google real (no hay cuenta ni claves): la primera vez correr 'python -m app.cli verificar' y revisar los pasos de Google Cloud Console en la documentación vigente",
+    "Nunca se probó contra Google real (no hay cuenta ni claves): la primera vez correr 'python -m app.cli verificar' con el cliente y seguir los 'Arreglo:'",
+    "verificar no prueba escribir: un calendario compartido solo con 'Ver todos los detalles' pasa la lectura y falla al crear el primer turno (el error sí dice qué permiso cambiar)",
+    "Los textos de menús de Google Cloud Console se escribieron según la documentación de hoy y cambian seguido",
     "Eventos recurrentes: no se expanden las series (ver Limitaciones en el README)",
     "Varios calendarios (uno por profesional) requiere instanciar un Sincronizador por calendario",
     "Starlette avisa que su TestClient con httpx está deprecado (solo afecta pruebas y demo; silenciado en pytest.ini)"
-  ]
+  ],
+  "verificado_documentacion": [
+    {
+      "fecha": "2026-12-12",
+      "url": "https://developers.google.com/workspace/calendar/api/guides/errors",
+      "que": "Formato y códigos de error de Calendar (401 authError, 403 rateLimitExceeded/userRateLimitExceeded/quotaExceeded, 404 notFound, 410 fullSyncRequired, 429): coincide con lo que maneja cliente.py y sync.py"
+    },
+    {
+      "fecha": "2026-12-12",
+      "url": "https://developers.google.com/workspace/sheets/api/guides/concepts",
+      "que": "El ID de la planilla es lo que está después de /d/ en docs.google.com/spreadsheets/d/ID/edit?gid=..#gid=..: la validación saca el ID de esa URL"
+    },
+    {
+      "fecha": "2026-12-12",
+      "url": "https://developers.google.com/workspace/guides/enable-apis",
+      "que": "API sin habilitar: 403 'has not been used in project N before or it is disabled' (accessNotConfigured / SERVICE_DISABLED); se agregó el arreglo en verificar. Confirmado solo por foros y la guía general, no por una página de errores oficial"
+    }
+  ],
+  "primera_vez": "python -m app.cli verificar: token, calendario y planilla en solo lectura; cada falla dice 'Arreglo:' con el paso exacto (Cloud Console, compartir calendario/planilla o valor del .env). Probado con httpx.MockTransport imitando los errores documentados."
 }

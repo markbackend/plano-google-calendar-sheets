@@ -6,8 +6,11 @@ from __future__ import annotations
 
 import logging
 import os
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
+from urllib.parse import parse_qs, unquote, urlparse
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 SCOPES_POR_DEFECTO = [
     "https://www.googleapis.com/auth/calendar",
@@ -27,6 +30,139 @@ def cargar_env(ruta: str | Path = ".env") -> None:
         clave, valor = linea.split("=", 1)
         valor = valor.strip().strip('"').strip("'")
         os.environ.setdefault(clave.strip(), valor)
+
+
+class ErrorConfig(ValueError):
+    """La configuración tiene valores con formato inválido. El mensaje trae un renglón por error con su arreglo."""
+
+    def __init__(self, errores: list[str], archivo: str = ".env"):
+        self.errores = errores
+        super().__init__(f"La configuración ({archivo}) tiene {len(errores)} error(es):\n"
+                         + "\n".join("  - " + e for e in errores))
+
+
+VERDADEROS = ("1", "true", "si", "sí", "yes", "on")
+FALSOS = ("0", "false", "no", "off")
+
+# Zona IANA sugerida para cada desfase (lo que suele escribir un cliente: "UTC-3", "GMT-5", "-03:00").
+ZONA_POR_DESFASE = {
+    -3: "America/Argentina/Buenos_Aires",
+    -4: "America/Caracas",
+    -5: "America/Bogota",
+    -6: "America/Mexico_City",
+    0: "UTC",
+    1: "Europe/Madrid",
+}
+ZONA_POR_PALABRA = {
+    "argentina": "America/Argentina/Buenos_Aires", "buenos aires": "America/Argentina/Buenos_Aires",
+    "mendoza": "America/Argentina/Mendoza", "cordoba": "America/Argentina/Cordoba",
+    "uruguay": "America/Montevideo", "montevideo": "America/Montevideo", "chile": "America/Santiago",
+    "santiago": "America/Santiago", "mexico": "America/Mexico_City", "colombia": "America/Bogota",
+    "bogota": "America/Bogota", "peru": "America/Lima", "lima": "America/Lima", "españa": "Europe/Madrid",
+    "espana": "Europe/Madrid", "madrid": "Europe/Madrid", "paraguay": "America/Asuncion",
+    "bolivia": "America/La_Paz", "venezuela": "America/Caracas", "ecuador": "America/Guayaquil",
+}
+
+
+def sugerir_zona(valor: str) -> str:
+    """Zona IANA que seguramente quiso poner el cliente (por defecto, la de Argentina)."""
+    bajo = valor.strip().lower()
+    for palabra, zona in ZONA_POR_PALABRA.items():
+        if palabra in bajo:
+            return zona
+    m = re.search(r"([+-])\s*(\d{1,2})", bajo)
+    if m:
+        horas = int(m.group(2)) * (-1 if m.group(1) == "-" else 1)
+        return ZONA_POR_DESFASE.get(horas, "America/Argentina/Buenos_Aires")
+    return "America/Argentina/Buenos_Aires"
+
+
+def id_de_planilla(valor: str) -> str | None:
+    """Saca el ID de una URL de Google Sheets (lo que está entre /d/ y la barra siguiente)."""
+    m = re.search(r"/spreadsheets/d/([A-Za-z0-9_-]+)", valor)
+    return m.group(1) if m else None
+
+
+def id_de_calendario(valor: str) -> str | None:
+    """Saca el ID de una URL de Google Calendar (las de "Integrar el calendario" traen ?src=ID)."""
+    consulta = parse_qs(urlparse(valor).query)
+    for clave in ("src", "cid"):
+        if consulta.get(clave):
+            return unquote(consulta[clave][0])
+    return None
+
+
+def validar_formato(v: dict[str, str]) -> list[str]:
+    """Revisa el formato de cada variable leída del .env. Cada error dice el valor exacto a poner.
+
+    `v` son las variables tal como vienen del entorno (solo las que están definidas).
+    """
+    errores: list[str] = []
+
+    zona = (v.get("ZONA_HORARIA") or "").strip()
+    if zona:
+        try:
+            ZoneInfo(zona)
+            valida = "/" in zona or zona == "UTC"
+        except (ZoneInfoNotFoundError, ValueError):
+            valida = False
+        if not valida:
+            errores.append(
+                f"ZONA_HORARIA={zona} no es una zona horaria válida (va el nombre de la zona, no el desfase). "
+                f"Arreglo: poné ZONA_HORARIA={sugerir_zona(zona)}")
+
+    modo = (v.get("GOOGLE_MODO_AUTH") or "").strip().lower()
+    if modo and modo not in ("cuenta_servicio", "oauth"):
+        errores.append(f"GOOGLE_MODO_AUTH={v['GOOGLE_MODO_AUTH']} no existe. "
+                       "Arreglo: poné GOOGLE_MODO_AUTH=cuenta_servicio (robot del servidor) o GOOGLE_MODO_AUTH=oauth")
+
+    planilla = (v.get("SHEETS_SPREADSHEET_ID") or "").strip()
+    if planilla and not re.fullmatch(r"[A-Za-z0-9_-]+", planilla):
+        sacado = id_de_planilla(planilla)
+        if sacado:
+            errores.append(f"SHEETS_SPREADSHEET_ID tiene la URL entera de la planilla y va solo el ID. "
+                           f"Arreglo: poné SHEETS_SPREADSHEET_ID={sacado}")
+        else:
+            errores.append(f"SHEETS_SPREADSHEET_ID={planilla} no parece un ID de planilla (solo letras, números, - y _). "
+                           "Arreglo: SHEETS_SPREADSHEET_ID=<lo que está entre /d/ y /edit en la URL de la planilla>")
+
+    calendario = (v.get("CALENDAR_ID") or "").strip()
+    if "CALENDAR_ID" in v and not calendario:
+        errores.append("CALENDAR_ID está vacío. Arreglo: poné CALENDAR_ID=<ID del calendario compartido, "
+                       "algo@group.calendar.google.com> (o CALENDAR_ID=primary si se autoriza con OAuth)")
+    elif "/" in calendario or " " in calendario:
+        sacado = id_de_calendario(calendario)
+        if sacado:
+            errores.append(f"CALENDAR_ID tiene una URL y va solo el ID del calendario. Arreglo: poné CALENDAR_ID={sacado}")
+        else:
+            errores.append(f"CALENDAR_ID={calendario} no es un ID de calendario. Arreglo: CALENDAR_ID=<el ID de "
+                           "Configuración del calendario > Integrar el calendario > ID del calendario>")
+
+    for clave in ("DEMO", "VERIFICAR_DISPONIBILIDAD", "SYNC_INMEDIATO", "SHEETS_ESPEJO_TURNOS"):
+        valor = (v.get(clave) or "").strip().lower()
+        if valor and valor not in VERDADEROS + FALSOS:
+            errores.append(f"{clave}={v[clave]} tiene que ser true o false. Arreglo: poné {clave}=true o {clave}=false")
+
+    for clave, defecto, tipo in (("CANAL_TTL_SEGUNDOS", "604800", int), ("CANAL_MARGEN_HORAS", "24", int),
+                                 ("HTTP_REINTENTOS", "3", int), ("HTTP_TIMEOUT_SEGUNDOS", "20", float)):
+        valor = (v.get(clave) or "").strip()
+        if not valor:
+            continue
+        try:
+            tipo(valor)
+        except ValueError:
+            errores.append(f"{clave}={valor} tiene que ser un número sin unidades. Arreglo: poné {clave}={defecto}")
+
+    webhook = (v.get("WEBHOOK_URL") or "").strip()
+    if webhook and not webhook.startswith("https://"):
+        errores.append(f"WEBHOOK_URL={webhook}: Google solo avisa a direcciones https públicas. "
+                       "Arreglo: dejá WEBHOOK_URL= vacío (sin push) o poné WEBHOOK_URL=https://<dominio>/webhooks/calendar")
+    return errores
+
+
+VARIABLES = ("DEMO", "GOOGLE_MODO_AUTH", "ZONA_HORARIA", "SHEETS_SPREADSHEET_ID", "CALENDAR_ID",
+             "VERIFICAR_DISPONIBILIDAD", "SYNC_INMEDIATO", "SHEETS_ESPEJO_TURNOS", "CANAL_TTL_SEGUNDOS",
+             "CANAL_MARGEN_HORAS", "HTTP_REINTENTOS", "HTTP_TIMEOUT_SEGUNDOS", "WEBHOOK_URL")
 
 
 def _bool(valor: str | None, defecto: bool) -> bool:
@@ -88,6 +224,9 @@ class Config:
         if archivo_env:
             cargar_env(archivo_env)
         e = os.environ.get
+        errores = validar_formato({k: os.environ[k] for k in VARIABLES if k in os.environ})
+        if errores:
+            raise ErrorConfig(errores, str(archivo_env or "entorno"))
         demo = _bool(e("DEMO"), True)
         return cls(
             demo=demo,
@@ -125,9 +264,15 @@ class Config:
         faltan: list[str] = []
         if self.modo_auth == "cuenta_servicio":
             if not self.credenciales_json:
-                faltan.append("GOOGLE_CREDENCIALES_JSON (ruta al JSON de la cuenta de servicio)")
+                faltan.append("GOOGLE_CREDENCIALES_JSON (ruta al JSON de la cuenta de servicio). Arreglo: "
+                              "GOOGLE_CREDENCIALES_JSON=<ruta al JSON descargado en Cuentas de servicio > Claves>")
             elif not Path(self.credenciales_json).is_file():
-                faltan.append(f"No existe el archivo {self.credenciales_json}")
+                faltan.append(f"No existe el archivo {self.credenciales_json}. Arreglo: copiá ahí el JSON de la "
+                              "cuenta de servicio o corregí la ruta en GOOGLE_CREDENCIALES_JSON")
+            if self.calendar_id.strip().lower() == "primary" and not self.impersonar:
+                faltan.append("CALENDAR_ID=primary con cuenta de servicio es el calendario propio del robot, no el "
+                              "del cliente. Arreglo: CALENDAR_ID=<ID del calendario compartido con la cuenta de "
+                              "servicio, algo@group.calendar.google.com o el Gmail del dueño>")
         elif self.modo_auth == "oauth":
             if not self.oauth_client_id:
                 faltan.append("GOOGLE_OAUTH_CLIENT_ID")

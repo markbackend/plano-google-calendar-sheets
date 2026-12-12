@@ -27,7 +27,7 @@
     "automatización"
   ],
   "lenguaje": "Python 3.12 (FastAPI + SQLite + httpx)",
-  "pruebas": "74 pasan, 0 fallan",
+  "pruebas": "103 pasan, 0 fallan",
   "horas_adaptar": "2-6",
   "precio_sugerido_usd": "150-450"
 }
